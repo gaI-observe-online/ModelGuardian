@@ -1,0 +1,1 @@
+from p1_router.memory.em import em_record_routing, em_get_routing_history

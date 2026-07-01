@@ -1,0 +1,67 @@
+version: "3.8"
+
+services:
+  d6-model-guardian:
+    build: { context: ., dockerfile: Dockerfile, target: runtime }
+    container_name: d6-model-guardian
+    ports: ["8000:8000", "9090:9090"]
+    environment:
+      - APP_NAME=d6-model-guardian
+      - APP_VERSION=1.0.0
+      - PERSONA_ID=d6
+      - ENVIRONMENT=development
+      - HOST=0.0.0.0
+      - PORT=8000
+      - WORKERS=1
+      - CORS_ORIGINS=*
+      - REQUIRE_AUTH=false
+      - DRIFT_THRESHOLD=0.05
+      - BIAS_THRESHOLD=0.1
+      - REDIS_URL=redis://redis:6379/0
+      - POSTGRES_URL=postgresql://postgres:postgres@postgres:5432/gai_observe
+      - TIMESCALE_URL=postgresql://postgres:postgres@timescaledb:5433/gai_observe
+      - LOG_LEVEL=INFO
+      - LOG_FORMAT=json
+      - METRICS_PORT=9090
+      - SLO_LATENCY_MS=3000
+      - SLO_AVAILABILITY=99.9
+    depends_on: [redis, postgres, timescaledb]
+    restart: unless-stopped
+    networks: [gai-observe]
+
+  redis:
+    image: redis:7-alpine
+    ports: ["6379:6379"]
+    networks: [gai-observe]
+
+  postgres:
+    image: postgres:15-alpine
+    environment: [POSTGRES_USER=postgres, POSTGRES_PASSWORD=postgres, POSTGRES_DB=gai_observe]
+    ports: ["5432:5432"]
+    networks: [gai-observe]
+
+  timescaledb:
+    image: timescale/timescaledb:latest-pg15
+    environment: [POSTGRES_USER=postgres, POSTGRES_PASSWORD=postgres, POSTGRES_DB=gai_observe]
+    ports: ["5433:5432"]
+    networks: [gai-observe]
+
+  prometheus:
+    image: prom/prometheus:v2.48.0
+    ports: ["9091:9090"]
+    networks: [gai-observe]
+
+  grafana:
+    image: grafana/grafana:10.2.0
+    ports: ["3000:3000"]
+    environment: [GF_SECURITY_ADMIN_PASSWORD=admin]
+    networks: [gai-observe]
+
+  jaeger:
+    image: jaegertracing/all-in-one:1.50
+    ports: ["16686:16686"]
+    networks: [gai-observe]
+
+networks:
+  gai-observe:
+    driver: bridge
